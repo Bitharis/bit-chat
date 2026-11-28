@@ -30,6 +30,9 @@ of these discovery methods:
 - **Manual:** enter a peer's IP address or hostname and incoming port.
 - **Server:** use the URL of a self-hosted discovery server.
 
+Settings also lets you choose a light or dark theme, or follow the system
+theme (the default). The choice is applied when saved and remembered on restart.
+
 The default incoming TCP port is 24821. Allow the chosen TCP port and, for
 automatic discovery, UDP port 24820 through the firewall. Changing the TCP
 port requires restarting the desktop app. These defaults are outside the

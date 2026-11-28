@@ -11,7 +11,7 @@ namespace ChatDesktop;
 /// <summary>Displays local identity, contacts, discovery, and conversations.</summary>
 public sealed class MainWindow : Window
 {
-    private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.DarkRed };
+    private readonly TextBlock status = App.CreateStatusText();
     private readonly TextBlock identity = new() { TextWrapping = TextWrapping.Wrap, FontFamily = FontFamily.Parse("monospace") };
     private readonly ListBox contacts = new() { MaxHeight = 150 };
     private readonly ListBox discovered = new() { MaxHeight = 150 };
@@ -133,6 +133,7 @@ public sealed class MainWindow : Window
         var directory = Environment.GetEnvironmentVariable("CHAT_DATA_DIR") ??
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "IntranetChat");
         state = new ChatState(directory);
+        App.ApplyTheme(state.Snapshot().Settings.Theme);
         state.Error += message => Dispatcher.UIThread.Post(() => status.Text = message);
         state.Start();
         Refresh();

@@ -4,15 +4,16 @@ using IntranetChat;
 
 namespace ChatDesktop;
 
-/// <summary>Edits the local listening and discovery settings.</summary>
+/// <summary>Edits local listening, discovery, and appearance settings.</summary>
 public sealed class SettingsWindow : Window
 {
     private readonly ChatState state;
     private readonly TextBox name = new();
     private readonly TextBox port = new();
     private readonly ComboBox mode = new() { ItemsSource = new[] { "Automatic (same subnet)", "Manual addresses", "Self-hosted discovery server" } };
+    private readonly ComboBox theme = new() { Name = "ThemeSelector", ItemsSource = new[] { "System", "Light", "Dark" } };
     private readonly TextBox server = new() { PlaceholderText = "http://server:5080" };
-    private readonly TextBlock status = new() { TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Avalonia.Media.Brushes.DarkRed };
+    private readonly TextBlock status = App.CreateStatusText();
 
     public SettingsWindow(ChatState state)
     {
@@ -25,6 +26,7 @@ public sealed class SettingsWindow : Window
         port.Text = settings.Port.ToString();
         server.Text = settings.ServerUrl;
         mode.SelectedIndex = settings.DiscoveryMode switch { "automatic" => 0, "manual" => 1, "server" => 2, _ => -1 };
+        theme.SelectedIndex = settings.Theme switch { "system" => 0, "light" => 1, "dark" => 2, _ => -1 };
         var save = new Button { Content = "Save settings" };
         save.Click += async (_, _) =>
         {
@@ -32,7 +34,9 @@ public sealed class SettingsWindow : Window
             {
                 if (!int.TryParse(port.Text, out var value)) throw new ArgumentException("Enter a valid port.");
                 var discovery = mode.SelectedIndex switch { 0 => "automatic", 1 => "manual", 2 => "server", _ => throw new ArgumentException("Select a discovery method.") };
-                await state.SetSettings(new Settings(name.Text?.Trim() ?? "", value, discovery, server.Text?.Trim() ?? ""));
+                var selectedTheme = theme.SelectedIndex switch { 0 => "system", 1 => "light", 2 => "dark", _ => throw new ArgumentException("Select a theme.") };
+                await state.SetSettings(new Settings(name.Text?.Trim() ?? "", value, discovery, server.Text?.Trim() ?? "", selectedTheme));
+                App.ApplyTheme(selectedTheme);
                 Close();
             }
             catch (Exception ex) { status.Text = ex.Message; }
@@ -48,7 +52,8 @@ public sealed class SettingsWindow : Window
                     new TextBlock { Text = "Incoming port" }, port,
                     new TextBlock { Text = "A port change takes effect after restarting the application.", TextWrapping = Avalonia.Media.TextWrapping.Wrap },
                     new TextBlock { Text = "Discovery method" }, mode,
-                    new TextBlock { Text = "Discovery server URL" }, server, save
+                    new TextBlock { Text = "Discovery server URL" }, server,
+                    new TextBlock { Text = "Theme" }, theme, save
                 }
             }
         };

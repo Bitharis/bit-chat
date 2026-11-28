@@ -10,6 +10,36 @@ namespace ChatTests;
 
 public sealed class ChatStateTests
 {
+    [Fact]
+    public async Task LegacySettingsUseSystemThemeAndThemeIsPersisted()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "intranet-chat-tests-" + Guid.NewGuid());
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var data = new
+            {
+                Settings = new { Name = "user", Port = 23001, DiscoveryMode = "manual", ServerUrl = "" },
+                Contacts = Array.Empty<Contact>(),
+                Messages = Array.Empty<Message>(),
+                SchemaVersion = 1
+            };
+            await File.WriteAllTextAsync(Path.Combine(directory, "data.json"), JsonSerializer.Serialize(data, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+            await using (var state = new ChatState(directory))
+            {
+                var settings = state.Snapshot().Settings;
+                Assert.Equal("system", settings.Theme);
+                await state.SetSettings(settings with { Theme = "dark" });
+                await Assert.ThrowsAsync<ArgumentException>(() => state.SetSettings(settings with { Theme = "invalid" }));
+            }
+
+            await using var reloaded = new ChatState(directory);
+            Assert.Equal("dark", reloaded.Snapshot().Settings.Theme);
+            Assert.Equal(23001, reloaded.Snapshot().Settings.Port);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
     [Theory]
     [InlineData(44821, 24821)]
     [InlineData(23001, 23001)]
@@ -160,6 +190,8 @@ public sealed class ChatStateTests
             Assert.Equal("127.0.0.1", peer.Host);
             Assert.Empty(first.Snapshot().Contacts);
             await Assert.ThrowsAsync<ArgumentException>(() => first.Send(new OutgoingMessage(peer.Fingerprint, "hello", null, null)));
+            await first.SetSettings(first.Snapshot().Settings with { Theme = "dark" });
+            Assert.Contains(first.Discovered(), p => p.Fingerprint == second.Fingerprint);
 
             var invalid = await http.PostAsJsonAsync(url + "/peers", new Peer("bad", "fake", 1234, "invalid"));
             Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);

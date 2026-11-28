@@ -12,8 +12,8 @@ using System.Text.Json;
 
 namespace IntranetChat;
 
-/// <summary>Local display, listening port, and discovery configuration (automatic, manual, or server).</summary>
-public record Settings(string Name, int Port, string DiscoveryMode, string ServerUrl);
+/// <summary>Local display, listening port, discovery, and appearance settings.</summary>
+public record Settings(string Name, int Port, string DiscoveryMode, string ServerUrl, string Theme = "system");
 /// <summary>A peer whose certificate fingerprint has been verified separately.</summary>
 public record Contact(string Name, string Host, int Port, string Fingerprint);
 /// <summary>An untrusted discovery announcement; it does not establish identity.</summary>
@@ -122,11 +122,18 @@ public sealed class ChatState : IAsyncDisposable
         ValidatePort(settings.Port);
         if (settings.DiscoveryMode is not ("automatic" or "manual" or "server"))
             throw new ArgumentException("Invalid discovery mode.");
+        if (settings.Theme is not ("system" or "light" or "dark"))
+            throw new ArgumentException("Invalid theme.");
         if (settings.DiscoveryMode == "server" &&
             (!Uri.TryCreate(settings.ServerUrl, UriKind.Absolute, out var uri) || uri.Scheme != "http"))
             throw new ArgumentException("Discovery server must be an http:// URL.");
         await mutex.WaitAsync();
-        try { await Persist(data with { Settings = settings }); peers.Clear(); }
+        try
+        {
+            var otherSettingsChanged = data.Settings with { Theme = settings.Theme } != settings;
+            await Persist(data with { Settings = settings });
+            if (otherSettingsChanged) peers.Clear();
+        }
         finally { mutex.Release(); }
     }
 
