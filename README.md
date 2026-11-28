@@ -85,10 +85,20 @@ offline delivery, group chat, encrypted local history, or message deletion.
 ## CI and releases
 
 GitHub Actions builds and tests on Windows and Linux for pushes and pull
-requests. Pushing a version tag such as `v1.0.0` runs those checks, builds
-self-contained x64 archives for both platforms, and creates a GitHub release
-with generated release notes. The workflow needs Actions enabled and the
-repository's workflow token permitted to write release contents.
+requests targeting `main` or `beta`, generates a CycloneDX SBOM, and scans it
+for vulnerabilities. PR commits and titles must follow Conventional Commits.
+
+Run the **Release** workflow manually on `main` for a stable release, or on
+`beta` for a prerelease (create that branch first). Semantic Release determines
+the version from commit history, creates the tag and release notes, and the
+workflow attaches self-contained x64 archives for Windows and Linux, each
+including the SBOM. Pushing a tag alone does not publish a release. If a
+package job fails after the release is created, re-run the failed job in the
+same workflow run to attach the missing package.
+
+The workflow requires Actions enabled, permission for the workflow token to
+write repository contents, issues and pull requests, and GitHub code scanning
+enabled for SARIF uploads.
 
 ## License
 
