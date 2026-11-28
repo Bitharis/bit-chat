@@ -12,6 +12,17 @@ Install the .NET 10 SDK and run:
 dotnet run --project ChatDesktop
 ```
 
+Alternatively, download the Windows x64 ZIP or Linux x64 tarball from a
+GitHub release. The archives include self-contained desktop and discovery
+server executables in the `desktop` and `discovery-server` directories, so
+the .NET runtime is not required. Linux still requires a graphical desktop and
+the usual native dependencies required by Avalonia.
+
+After extracting an archive, launch `desktop/ChatDesktop.exe` on Windows or
+`desktop/ChatDesktop` on Linux. To run the included discovery server, start
+`discovery-server/DiscoveryServer.exe` or `discovery-server/DiscoveryServer`
+with `--urls http://0.0.0.0:5080`.
+
 Each user runs their own instance. In Settings, choose a display name and one
 of these discovery methods:
 
@@ -70,4 +81,16 @@ dotnet list IntranetChat.slnx package --vulnerable --include-transitive
 
 This is an early prototype, not a security-audited product. It does not provide
 offline delivery, group chat, encrypted local history, or message deletion.
+
+## CI and releases
+
+GitHub Actions builds and tests on Windows and Linux for pushes and pull
+requests. Pushing a version tag such as `v1.0.0` runs those checks, builds
+self-contained x64 archives for both platforms, and creates a GitHub release
+with generated release notes. The workflow needs Actions enabled and the
+repository's workflow token permitted to write release contents.
+
+## License
+
+Distributed under the [MIT License](LICENSE).
 # bit-chat

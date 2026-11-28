@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="ChatDesktop/ChatDesktop.csproj" />
+  <Project Path="ChatNode/ChatNode.csproj" />
+  <Project Path="ChatTests/ChatTests.csproj" />
+  <Project Path="DiscoveryServer/DiscoveryServer.csproj" />
+</Solution>
