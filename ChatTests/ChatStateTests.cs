@@ -118,6 +118,17 @@ public sealed class ChatStateTests
     }
 
     [Fact]
+    public async Task ServerReadinessRetriesTimedOutRequests()
+    {
+        using var handler = new TimeoutOnceHandler();
+        using var http = new HttpClient(handler) { Timeout = TimeSpan.FromMilliseconds(100) };
+
+        await WaitForServer(http, "http://127.0.0.1", () => false);
+
+        Assert.Equal(2, handler.RequestCount);
+    }
+
+    [Fact]
     public async Task ServerDiscoveryFindsPeersWithoutEstablishingTrust()
     {
         var directory = Path.Combine(Path.GetTempPath(), "intranet-chat-tests-" + Guid.NewGuid());
@@ -134,20 +145,15 @@ public sealed class ChatStateTests
         server.BeginErrorReadLine();
         try
         {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(1) };
-            var deadline = DateTime.UtcNow.AddSeconds(15);
-            while (true)
-            {
-                try { await http.GetAsync(url + "/peers"); break; }
-                catch (HttpRequestException) when (DateTime.UtcNow < deadline && !server.HasExited) { await Task.Delay(100); }
-            }
+            using var http = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(5) };
+            await WaitForServer(http, url, () => server.HasExited);
             await using var first = new ChatState(Path.Combine(directory, "first"));
             await using var second = new ChatState(Path.Combine(directory, "second"));
             await first.SetSettings(new Settings("first", FreePort(), "server", url));
             await second.SetSettings(new Settings("second", FreePort(), "server", url));
             first.Start();
             second.Start();
-            deadline = DateTime.UtcNow.AddSeconds(15);
+            var deadline = DateTime.UtcNow.AddSeconds(15);
             while (!first.Discovered().Any(p => p.Fingerprint == second.Fingerprint) && DateTime.UtcNow < deadline)
                 await Task.Delay(100);
             var peer = Assert.Single(first.Discovered(), p => p.Fingerprint == second.Fingerprint);
@@ -165,6 +171,37 @@ public sealed class ChatStateTests
             Directory.Delete(directory, recursive: true);
         }
     }
+
+    private static async Task WaitForServer(HttpClient http, string url, Func<bool> hasExited)
+    {
+        var elapsed = Stopwatch.StartNew();
+        while (true)
+        {
+            HttpResponseMessage response;
+            try { response = await http.GetAsync(url + "/peers"); }
+            catch (Exception e) when ((e is HttpRequestException or TaskCanceledException) &&
+                                      elapsed.Elapsed < TimeSpan.FromSeconds(15) && !hasExited())
+            {
+                await Task.Delay(100);
+                continue;
+            }
+
+            using (response) response.EnsureSuccessStatusCode();
+            return;
+        }
+    }
+
+    private sealed class TimeoutOnceHandler : HttpMessageHandler
+    {
+        public int RequestCount { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (++RequestCount == 1) await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }
+    }
+
     private static int FreePort()
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);
